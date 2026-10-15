@@ -20,6 +20,7 @@ import java.security.cert.CRL;
 import java.util.LinkedList;
 import java.util.Objects;
 import java.util.Queue;
+import java.nio.charset.StandardCharsets;
 
 @Slf4j
 public class HttpRequestHandler implements Runnable {
@@ -31,7 +32,7 @@ public class HttpRequestHandler implements Runnable {
 
     public HttpRequestHandler() {
         //TODO#1 requestQueue를 초기화 합니다. Java에서 Queue의 구현체인 LinkedList를 사용 합니다.
-        requestQueue = null;
+        requestQueue = new LinkedList<>();
     }
 
     public synchronized void addRequest(Socket client){
@@ -39,21 +40,36 @@ public class HttpRequestHandler implements Runnable {
         /* TODO#2 queueSize >= MAX_QUEUE_SIZE 대기 합니다.
             즉 queue에 데이터가 소비될 때 까지 client Socket을 Queue에 등록하는 작업을 대기 합니다.
         */
+       while (requestQueue.size() >= MAX_QUEUE_SIZE) {
+            try {
+                wait();
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+
+       }
 
 
         //TODO#3 requestQueue에 client를 추가 합니다.
-
+        requestQueue.add(client);
 
         //TODO#4 대기하고 있는 Thread를 깨웁니다.
-
+        notifyAll();
     }
 
     public synchronized Socket getRequest(){
 
         //TODO#5 requestQueue가 비어 있다면 대기 합니다.
-
+        while ( requestQueue.isEmpty()) {
+            try {
+                wait();
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+        }
         //TODO#6 대기하고 있는 Thread를 깨우고, requestQueue에서 client를 반환 합니다.
-        return null;
+        notifyAll();
+        return requestQueue.poll();
     }
 
     @Override
@@ -61,11 +77,50 @@ public class HttpRequestHandler implements Runnable {
 
         while(true) {
             //TODO#7 getRequest()를 호출하여 client를 requestQueue로 부터 얻습니다., requestQueue가 비어있다면 대기 합니다.
-            Socket client = null;
+            Socket client = getRequest();
+            
 
             //TODO#8 다음과 같은 message가 응답되도록 구현 합니다. exercise-step2를 참고하세요
             //<html><body><h1>{threadA}:hello java</h1></body></html>
             //<html><body><h1>{threadB}:hello java</h1></body></html>
+            try (
+                BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(client.getInputStream()));
+                BufferedWriter bufferedWriter = new BufferedWriter(new OutputStreamWriter(client.getOutputStream()))
+            ) {
+                StringBuilder requestBuilder = new StringBuilder();
+                log.debug("------HTTP-REQUEST_start()");
+                while (true) {
+                    String line = bufferedReader.readLine();
+                    requestBuilder.append(line).append(CRLF);
+                    log.debug("{}", line);
+                    if (Objects.isNull(line) || line.isEmpty()) {
+                        break;
+                    }
+                }
+                log.debug("------HTTP-REQUEST_end()");
+
+                StringBuilder responseBody = new StringBuilder();
+                responseBody.append("<html>");
+                responseBody.append("<body>");
+                responseBody.append(String.format("<h1>%s:hello java</h1>", Thread.currentThread().getName()));
+                responseBody.append("</body>");
+                responseBody.append("</html>");
+
+                StringBuilder responseHeader = new StringBuilder();
+                responseHeader.append(String.format("HTTP/1.0 200 OK%s", CRLF));
+                responseHeader.append(String.format("Server: HTTP server/0.1%s", CRLF));
+                responseHeader.append(String.format("Content-Type: text/html; charset=UTF-8%s", CRLF));
+                responseHeader.append(String.format("Connection: close%s", CRLF));
+                int contentLength = responseBody.toString().getBytes(StandardCharsets.UTF_8).length;
+                responseHeader.append(String.format("Content-Length: %d%s", contentLength, CRLF));
+                responseHeader.append(CRLF);
+
+                bufferedWriter.write(responseHeader.toString());
+                bufferedWriter.write(responseBody.toString());
+                bufferedWriter.flush();
+            } catch (IOException e) {
+                log.error("socket error : {}", e);
+            }
 
         }
     }
