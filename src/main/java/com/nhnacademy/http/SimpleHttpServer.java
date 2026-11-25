@@ -33,10 +33,15 @@ public class SimpleHttpServer {
     }
     public SimpleHttpServer(int port) {
         //TODO#9 port <=0 이면 IllegalArgumentException 발생합니다. 적절한 Error Message를 작성하세요.
+        // 유효하지 않은 port로 서버가 생성되지 않도록 막습니다.
+        if(port <= 0){
+            throw new IllegalArgumentException(String.format("Invalid port number: %d (port > 0)", port));
+        }
 
         //TODO#10 port와 atomicCounter를 초기화 합니다.
-        this.port = 0;
-        atomicCounter = null;
+        // atomicCounter: 요청 수를 thread-safe 하게 세어 A/B 분배에 사용
+        this.port = port;
+        atomicCounter = new AtomicLong();
     }
 
     public void start(){
@@ -46,16 +51,28 @@ public class SimpleHttpServer {
             HttpRequestHandler httpRequestHandlerB = new HttpRequestHandler();
 
             //TODO#11 threadA를 생성하고 시작 합니다. thread-name : threadA 설정 합니다.
-            Thread threadA = null;
+            // thread 이름이 응답 body에 그대로 들어갑니다.
+            Thread threadA = new Thread(httpRequestHandlerA);
+            threadA.setName("threadA");
+            threadA.start();
 
             //TODO#12 threadB를 생성하고 시작 합니다. thread-name: threadB 설정 합니다.
-            Thread threadB = null;
+            Thread threadB = new Thread(httpRequestHandlerB);
+            threadB.setName("threadB");
+            threadB.start();
 
             while(true){
                 Socket client = serverSocket.accept();
                 /*TODO#13 count값이 짝수이면 httpRequestHandlerA에 client를 추가 합니다.
                           count값이 홀수라면 httpRequestHandlerB에 clinet를 추가 합니다.
                 */
+                // 요청마다 count를 1씩 증가 (첫 요청=1 → 홀수 → threadB)
+                long count = atomicCounter.incrementAndGet();
+                if(count % 2 == 0){
+                    httpRequestHandlerA.addRequest(client);
+                }else{
+                    httpRequestHandlerB.addRequest(client);
+                }
 
             }
         } catch (IOException e) {

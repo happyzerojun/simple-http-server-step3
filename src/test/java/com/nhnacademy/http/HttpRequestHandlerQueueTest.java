@@ -63,6 +63,8 @@ class HttpRequestHandlerQueueTest {
 
         log.debug("requestQueue-size:{}",requestQueue.size());
         //TODO#101 - requestQueue.size() 10인지 검증 합니다.
+        // setUp에서 9개 + 이번에 1개 추가 → 10개
+        assertEquals(10, requestQueue.size());
 
 
     }
@@ -71,6 +73,9 @@ class HttpRequestHandlerQueueTest {
     @DisplayName("getRequest : socket0")
     void getRequest(){
         //TODO#102 httpRequestHandler.getRequest(); 호출 했을 때 socket0 반환되는지 검증 합니다.
+        // FIFO 이므로 가장 먼저 추가된 socket0이 반환되어야 합니다.
+        TestSocket testSocket = (TestSocket) httpRequestHandler.getRequest();
+        assertEquals("socket0", testSocket.getName());
 
     }
 
@@ -108,12 +113,18 @@ class HttpRequestHandlerQueueTest {
         consumer.start();
 
         //TODO#103 producer or consumer thread가 실행 중 이라면 대기 합니다. yield()를 이용해서 구현 하세요.
+        // 두 thread가 모두 끝날 때까지 CPU를 양보하며 대기합니다.
+        while(producer.isAlive() || consumer.isAlive()){
+            Thread.yield();
+        }
 
 
         Try<Object> readFieldValue = ReflectionUtils.tryToReadFieldValue(HttpRequestHandler.class, "requestQueue", httpRequestHandler);
         Queue<Socket> requestQueue= (Queue<Socket>) readFieldValue.get();
 
         //TODO#104 requestQueue.size()가 10인지 검증 합니다.
+        // 9 + socket9 = 10 → socket10은 대기 → consumer가 1개 소비 → socket10 추가 → 10
+        assertEquals(10, requestQueue.size());
 
     }
 

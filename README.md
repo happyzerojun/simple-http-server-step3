@@ -14,6 +14,12 @@
 - 응답 본문에 처리한 스레드 이름을 넣어 `<h1>threadA:hello java</h1>` 형태로 보냅니다.
 - 포트가 0 이하이면 `IllegalArgumentException`을 던집니다.
 
+## 화면
+
+서버를 띄우고 브라우저에서 확인한 결과입니다. 응답 본문에 처리한 스레드 이름이 들어갑니다. curl로 연달아 3번 요청하면 threadB, threadA, threadB 순서로 응답합니다.
+
+<img alt="threadB 응답" src="images/screen-root.png" />
+
 ## Tech Stacks
 
 | 구분 | 기술 스택 |
